@@ -144,6 +144,7 @@ face "quick draw" {
       let tagEntries = rawTagsObj != null ? entries(rawTagsObj) : []
       let mappedTagRows = tagEntries.map(e => ({
         appKey: get(exactMap, first(split(replace(replace(e.key, "app://", ""), "shortcut://", ""), "#")), get(pkgMap, first(split(replace(replace(e.key, "app://", ""), "shortcut://", ""), "/")), "")),
+        rawTags: str(e.value ?? ""),
         words: words(str(e.value ?? ""))
       })).filter(r => r.appKey != "" && len(r.words) > 0)
       let favStr = str(get(parsed, "favorite-apps-list", "") ?? "")
@@ -157,7 +158,7 @@ face "quick draw" {
       if len(allImportedTagNames) > 0 {
         tags = allImportedTagNames.map(n => ({
           name: n,
-          apps: unique(mappedTagRows.filter(r => any(r.words, w => w == n)).map(r => r.appKey))
+          apps: unique(mappedTagRows.filter(r => any(r.words, w => w == n) || contains(r.rawTags, n)).map(r => r.appKey))
         }))
       }
       let importedShelf = len(favTokens) > 0
