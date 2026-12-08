@@ -793,7 +793,7 @@ face "quick draw" {
 
   component EditAppView() {
     Column {
-      fill: true; padding: [14, 10, 14, 8]; gap: 10; background: background
+      fill: true; padding: [14, 10, 14, 8]; gap: 10; background: background; ripple: false; onLongPress: {}
       Row {
         align: center; gap: 10
         Text {
@@ -945,7 +945,7 @@ face "quick draw" {
   component SettingsView() {
     let layoutKey = join(layoutOrder, ",")
     Column {
-      fill: true; padding: [12, 8, 12, 4]; gap: 8; background: background
+      fill: true; padding: [12, 8, 12, 4]; gap: 8; background: background; ripple: false; onLongPress: {}
       Row {
         align: center; gap: 10
         Column {
@@ -1539,6 +1539,7 @@ face "quick draw" {
     Row {
       height: 46; align: center; gap: 6; padding: [6, 0]; radius: 12 * corners; background: barBg
       border: 1; borderColor: query != "" || showAllApps ? alpha(accent, 0.55) : alpha(foreground, 0.14); frost: cardFrost
+      ripple: false; onLongPress: { clip = paste(); let p = trim(clip); clip = ""; if p != "" { q = p; haptic("light") } }
       Box {
         width: 34; height: 34; align: center; radius: 9 * corners; background: showAllApps ? alpha(accent, 0.22) : alpha(foreground, 0.06)
         onTap: {
@@ -1780,6 +1781,7 @@ face "quick draw" {
               padding: [10, 3]
               radius: 9 * corners
               background: alpha(foreground, 0.08)
+              ripple: false; onLongPress: { clip = paste(); let p = trim(clip); clip = ""; if p != "" { newTag = p; haptic("light") } }
               Input {
                 text: newTag
                 placeholder: "New tag name or emoji"
@@ -1843,6 +1845,7 @@ face "quick draw" {
               radius: 10 * corners
               background: barBg
               frost: cardFrost
+              ripple: false; onLongPress: { clip = paste(); let p = trim(clip); clip = ""; if p != "" { notificationAppQuery = p; haptic("light") } }
               Image { src: icoSearch; size: 16; tint: muted }
               Input { text: notificationAppQuery; placeholder: "Find an app"; underline: false; color: foreground; weight: 1; onChange: notificationAppQuery = value }
             }
