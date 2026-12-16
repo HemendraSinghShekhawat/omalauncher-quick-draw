@@ -4,9 +4,11 @@ A full-page, KISS Launcher–inspired face for [Omalauncher](https://github.com/
 
 ## Screenshots
 
-| KISS Home & Tag Dock | Unified Search & Toggles | Search Tab & App Icons | Direct URL & Quick Chips |
+These launcher previews use sample apps, icons, tags and searches. Turn on **Always show source tabs** in Settings to keep the filters visible when search is empty.
+
+| KISS Home & Tag Dock | Unified Search & Toggles | Web Search | Direct URL & Quick Chips |
 | :---: | :---: | :---: | :---: |
-| ![KISS Home & Tag Dock](screenshots/home.png) | ![Unified Search & Toggles](screenshots/unified-search.png) | ![Search Tab & App Icons](screenshots/search-tab.png) | ![Direct URL & Quick Chips](screenshots/direct-url.png) |
+| ![KISS Home & Tag Dock](screenshots/home.png) | ![Unified Search & Toggles](screenshots/unified-search.png) | ![Web Search](screenshots/search-tab.png) | ![Direct URL & Quick Chips](screenshots/direct-url.png) |
 
 | Inline Calculator | App Actions & Tag Editor | Single-Scroll Settings |
 | :---: | :---: | :---: |
