@@ -42,6 +42,7 @@ face "quick draw" {
   state scopeNotifications = true persist
   state scopeCalendar = true persist
   state scopeWeb = true persist
+  state peopleStars = {} persist
   state scopeContacts = true persist
   state notificationSort = "relevance" persist
   state webProviders = [
@@ -442,11 +443,22 @@ face "quick draw" {
   let shownEvents = searchSource == "all" ? eventHits.take(4) : eventHits
 
   let contactsMode = searchSource == "contacts" || (searchSource == "all" && query != "")
-  let needContacts = contactsMode && scopeContacts && phone.contactsGranted && query != ""
-  let contactChunks = needContacts ? range(ceil(len(phone.contacts ?? []) / 1000)).map(i => drop(phone.contacts ?? [], i * 1000).take(1000).map(p => ({key: "contact:" + p.contact, name: p.name, alias: join(p.numbers, " ") + " " + join(p.dial, " "), source: p}))) : []
-  let contactChunkHits = needContacts ? flatten(contactChunks.map(group => rank(group, query).take(25))) : []
-  let contactHits = len(contactChunkHits) > 0 ? rank(contactChunkHits, query) : []
-  let shownContacts = searchSource == "all" ? contactHits.take(15) : contactHits
+  let needContacts = contactsMode && scopeContacts && phone.contactsGranted
+  // OWL limits each derived list to 1,000 rows. Keep the five phone pages separate through rendering.
+  let contactChunks = needContacts ? range(ceil(len(phone.contacts ?? []) / 1000)).map(i =>
+    drop(phone.contacts, i * 1000).take(1000).map(p => ({
+      key: "contact:" + p.contact, name: p.name, source: p,
+      alias: query == "" ? "" : join(p.numbers, " ") + " " + join(p.dial, " "),
+      favorite: get(peopleStars, str(p.contact), p.starred ?? false)
+    }))) : []
+  let contactMatches = query == "" ? contactChunks : contactChunks.map(group => rank(group, query))
+  let contactCount = sum(contactMatches, group => len(group))
+  let favoriteGroups = contactMatches.map(group => group.filter(p => p.favorite))
+  let regularGroups = contactMatches.map(group => group.filter(p => !p.favorite))
+  let peopleGroups = searchSource == "contacts" ? favoriteGroups + regularGroups : []
+  let favoriteHits = searchSource == "all" && needContacts ? rank(flatten(favoriteGroups.map(group => group.take(15))), query).take(15) : []
+  let otherHits = searchSource == "all" && needContacts ? rank(flatten(regularGroups.map(group => group.take(15))), query).take(15) : []
+  let shownContacts = (favoriteHits + otherHits).take(15)
 
   // Normalized search providers (web + app search URLs) with customizable trigger symbol & per-provider key
   let activePrefix = trim(shortcutPrefix)
@@ -569,12 +581,13 @@ face "quick draw" {
   let useUnified = searchSource == "all" && query != "" && !manage
   let unifiedCandidates = useUnified ? (
     shown.take(20).map(a => ({rkind: "app", ukey: "u:app:" + a.key, name: a.name, alias: a.alias, score: num(a.score, 0), item: a})) +
-    shownContacts.take(15).map(p => ({rkind: "contact", ukey: "u:con:" + p.key, name: p.name, alias: p.alias, score: p.source.starred ? 12 : 4, item: p})) +
+    shownContacts.map(p => ({rkind: "contact", ukey: "u:con:" + p.key, name: p.name, alias: p.alias, score: p.favorite ? 12 : 4, item: p})) +
     shownSettings.take(4).map(s => ({rkind: "setting", ukey: "u:set:" + s.id, name: s.name, alias: s.alias, score: 2, item: s})) +
     shownEvents.take(6).map(e => ({rkind: "event", ukey: "u:evt:" + e.key, name: e.name, alias: e.alias, score: 1, item: e})) +
     shownNotices.take(6).map(n => ({rkind: "notice", ukey: "u:not:" + n.key, name: n.name, alias: n.alias, score: 1, item: n}))
   ) : []
-  let unifiedHits = useUnified ? rank(unifiedCandidates, query) : []
+  let rankedHits = useUnified ? rank(unifiedCandidates, query) : []
+  let unifiedHits = len(favoriteHits) == 0 ? rankedHits : rankedHits.filter(h => h.rkind == "contact" && h.item.favorite) + rankedHits.filter(h => h.rkind != "contact" || !h.item.favorite)
 
   // Bottom Favorites / Tag Bar layout math
   let uniformTagRow = !manage && !editShelf && len(shelf) > 0 && len(shelf) <= 10 && !any(shelf, f => f.kind == "app" || match(f.value, "[A-Za-z0-9]{2,}") != null)
@@ -678,8 +691,10 @@ face "quick draw" {
       onTap: { if len(p.source.dial) > 0 { calls("call", first(p.source.dial)) } }
       onLongPress: { haptic("light"); calls("contact", p.source) }
       Box {
-        width: 34; height: 34; align: center; radius: 17; background: alpha(foreground, 0.12)
-        Image { src: icoPhone; size: 16; tint: foreground }
+        width: 40; height: 40; align: center; radius: 20
+        background: p.favorite ? alpha(accent, 0.18) : alpha(foreground, 0.06)
+        onTap: { haptic("light"); peopleStars = set(peopleStars, str(p.source.contact), !p.favorite) }
+        Text { text: p.favorite ? "★" : "☆"; align: center; width: 40; font: sans; fontSize: 21; color: p.favorite ? accent : secondaryText }
       }
       Column {
         weight: 1; gap: 1
@@ -1774,7 +1789,8 @@ face "quick draw" {
               q = ""; url(subUrlTarget)
             } else if useUnified && len(unifiedHits) > 0 {
               let top = unifiedHits[0]
-              if top.rkind == "app" { launchHistory = ([{key: top.item.key, time: now}] + launchHistory).take(300); q = ""; showAllApps = false; open(top.item.key) }
+              if top.rkind == "contact" { calls("contact", top.item.source) }
+              else if top.rkind == "app" { launchHistory = ([{key: top.item.key, time: now}] + launchHistory).take(300); q = ""; showAllApps = false; open(top.item.key) }
               else if top.rkind == "setting" {
                 let s = top.item; haptic("light")
                 if s.kind == "torch" { torch("toggle"); toast = modes.torch ? "Flashlight off" : "Flashlight on" }
@@ -1961,7 +1977,7 @@ face "quick draw" {
               Text {
                 text: searchSource == "notifications" ? "Notifications (${len(notificationHits)})" :
                   searchSource == "calendar" ? "Upcoming events (${len(eventHits)})" :
-                  searchSource == "contacts" ? "Contacts" :
+                  searchSource == "contacts" ? "People (${contactCount})" :
                   searchSource == "web" ? "Search (${len(allSearchTabProviders)})" :
                   mode == "favorites" ? "Favorites (${len(shown)})" :
                   activeTag != "" ? "${activeTag}  ·  ${len(shown)} app${len(shown) == 1 ? "" : "s"}" :
@@ -2197,7 +2213,7 @@ face "quick draw" {
           Column {
             lazy: true
             weight: 1
-            reverse: idleHome && !kbOpen && resultDirection == "auto" ? false : reverseResults
+            reverse: (idleHome && !kbOpen || searchSource == "contacts") && resultDirection == "auto" ? false : reverseResults
             gap: 0
 
             // 1. Inline Calculator Result (closest to thumb when typing math)
@@ -2406,7 +2422,16 @@ face "quick draw" {
               }
             }
 
-            for p in (useUnified ? [] : shownContacts) key p.key { ContactRow { p: p } }
+            for p in (peopleGroups[0] ?? []) key p.key { ContactRow { p: p } }
+            for p in (peopleGroups[1] ?? []) key p.key { ContactRow { p: p } }
+            for p in (peopleGroups[2] ?? []) key p.key { ContactRow { p: p } }
+            for p in (peopleGroups[3] ?? []) key p.key { ContactRow { p: p } }
+            for p in (peopleGroups[4] ?? []) key p.key { ContactRow { p: p } }
+            for p in (peopleGroups[5] ?? []) key p.key { ContactRow { p: p } }
+            for p in (peopleGroups[6] ?? []) key p.key { ContactRow { p: p } }
+            for p in (peopleGroups[7] ?? []) key p.key { ContactRow { p: p } }
+            for p in (peopleGroups[8] ?? []) key p.key { ContactRow { p: p } }
+            for p in (peopleGroups[9] ?? []) key p.key { ContactRow { p: p } }
 
             // 5. KISS System Settings & Quick Toggles (only when not unified)
             for s in (useUnified ? [] : shownSettings) key s.id { SettingRow { s: s } }
@@ -2698,8 +2723,8 @@ face "quick draw" {
             if searchSource == "calendar" && scopeCalendar && calendarData.granted && len(eventHits) == 0 {
               Text { text: query == "" ? "No upcoming events" : "No matching events"; style: small; color: secondaryText; padding: [8, 8] }
             }
-            if searchSource == "contacts" && scopeContacts && phone.contactsGranted && len(contactHits) == 0 && !isPhoneQuery {
-              Text { text: query == "" ? "Type a name or number" : "No matching contacts"; style: small; color: secondaryText; padding: [8, 8] }
+            if searchSource == "contacts" && scopeContacts && phone.contactsGranted && contactCount == 0 && !isPhoneQuery {
+              Text { text: query == "" ? "No contacts with phone numbers" : "No matching contacts"; style: small; color: secondaryText; padding: [8, 8] }
             }
             if searchSource == "web" && len(allSearchTabProviders) == 0 {
               Text { text: "No search providers available · open Settings"; style: small; color: secondaryText; padding: [8, 8] }
