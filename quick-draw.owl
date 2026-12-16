@@ -2198,7 +2198,7 @@ face "quick draw" {
             lazy: true
             weight: 1
             reverse: idleHome && !kbOpen && resultDirection == "auto" ? false : reverseResults
-            gap: idleHome ? 0 : compactMode ? 3 : 5
+            gap: 0
 
             // 1. Inline Calculator Result (closest to thumb when typing math)
             if calcDisplay != null {
