@@ -4,7 +4,7 @@ A full-page, KISS Launcher–inspired face for [Omalauncher](https://github.com/
 
 ## Screenshots
 
-These launcher previews use sample apps, icons, tags, events, contacts and searches. Turn on **Always show source tabs** in Settings to keep the filters visible when search is empty.
+These launcher previews use sample apps, icons, tags, events, contacts, notifications and searches. Turn on **Always show source tabs** in Settings to keep the filters visible when search is empty.
 
 | KISS Home & Tag Dock | Unified Search & Toggles | Web Search | Direct URL & Quick Chips |
 | :---: | :---: | :---: | :---: |
@@ -18,9 +18,14 @@ These launcher previews use sample apps, icons, tags, events, contacts and searc
 | :---: | :---: | :---: |
 | ![People](screenshots/people.png) | ![Contact matches](screenshots/matches.png) | ![Empty People list](screenshots/empty.png) |
 
+| Notification actions | Inline reply |
+| :---: | :---: |
+| ![Notification actions](screenshots/notifs.png) | ![Inline reply](screenshots/reply.png) |
+
 ## Features
 
 - **People:** Browse contacts with phone numbers (up to 5,000 from Omalauncher). Tap ☆ to pin someone or ★ to unpin them. Quick Draw starts with Android stars and saves overrides by contact ID without editing your address book. Matching favourites come first in People and get priority in All, which includes up to 15 contact matches.
+- **Notification actions:** Notifs and All show the buttons supplied by each app. Tap a button to run its action. Reply opens a field under the notification. Tap Send or submit from the keyboard to reply, or Cancel to discard the draft. Switching to a different reply or filtering out the notification clears the draft.
 - **Unified cross-source search:** Search apps, contacts, calendar events, active notifications, and system toggles from one bottom-anchored search bar with accent-color fuzzy letter highlighting, or filter by tab (`All`, `Apps`, `Notifs`, `Events`, `People`, `Search`).
 - **Search tab & customizable `@` shortcuts:** Query enabled search providers and installed searchable apps with their real Android app icons, or jump straight to any provider with a customizable trigger symbol (`omarchy @x`, `@y lo-fi`, `headphones @a`).
 - **Direct URL opening:** Typing a domain or URL (`youtube.com`, `omarchy.org`, `localhost:3000`) promotes an **Open** card and launches it directly on Enter instead of searching a search engine. Add a shortcut like `@d` to search for a URL explicitly.
