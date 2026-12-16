@@ -569,9 +569,9 @@ face "quick draw" {
     Row {
       align: center
       gap: compactMode ? 10 : 12
-      padding: compactMode ? [9, 5] : [10, 7]
+      padding: compactMode ? [9, 5] : [10, 6]
       radius: 10 * corners
-      background: isTagged ? accentCardBg : rowBg
+      background: isTagged ? accentCardBg : kbOpen || !minimalMode ? transparent : rowBg
       border: isTagged ? 1 : 0
       borderColor: alpha(accent, 0.65)
       opacity: a.paused ? 0.45 : 1
@@ -1691,7 +1691,7 @@ face "quick draw" {
       Column {
         fill: true
         padding: [12, 6, 12, 4]
-        gap: 6
+        gap: kbOpen ? 2 : 6
 
         // Contextual top bar: hidden in calm idle KISS mode, shown when browsing/managing/filtering
         if !kbOpen && (manage || editShelf || showAllApps || activeTag != "" || mode == "favorites" || searchSource != "all" || toast != "") {
@@ -2480,7 +2480,7 @@ face "quick draw" {
         }
         }
 
-        Spacer { height: screenInset }
+        if screenInset > 0 { Spacer { height: screenInset } }
       }
     }
 
