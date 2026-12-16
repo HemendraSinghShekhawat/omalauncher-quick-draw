@@ -1,7 +1,7 @@
 face "quick draw" {
   padding: 0
   background: minimalMode ? linear(0, 0, 0, 1, [alpha(background, 0.22), alpha(background, 0.06), alpha(background, 0.58)]) : background
-  meta { owl: 29; description: "Find apps, contacts, events and notifications in one search. Pin tags, calculate inline and toggle settings from a KISS-inspired home screen."; version: "3.4"; license: "MIT"; category: "productivity" }
+  meta { owl: 29; description: "Find apps, contacts, events and notifications in one search. Pin tags, calculate inline and toggle settings from a KISS-inspired home screen."; version: "3.5"; license: "MIT"; category: "productivity" }
 
   asset icoGear = base64"PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0iY3VycmVudENvbG9yIiBkPSJNMTkuMTQsMTIuOTRjMC4wNCwtMC4zIDAuMDYsLTAuNjEgMC4wNiwtMC45NGMwLC0wLjMyIC0wLjAyLC0wLjY0IC0wLjA3LC0wLjk0bDIuMDMsLTEuNThjMC4xOCwtMC4xNCAwLjIzLC0wLjQxIDAuMTIsLTAuNjFsLTEuOTIsLTMuMzJjLTAuMTIsLTAuMjIgLTAuMzcsLTAuMjkgLTAuNTksLTAuMjJsLTIuMzksMC45NmMtMC41LC0wLjM4IC0xLjAzLC0wLjcgLTEuNjIsLTAuOTRMMTQuNCwyLjgxYy0wLjA0LC0wLjI0IC0wLjI0LC0wLjQxIC0wLjQ4LC0wLjQxaC0zLjg0Yy0wLjI0LDAgLTAuNDMsMC4xNyAtMC40NywwLjQxTDkuMjUsNS4zNUM4LjY2LDUuNTkgOC4xMiw1LjkyIDcuNjMsNi4yOUw1LjI0LDUuMzNjLTAuMjIsLTAuMDggLTAuNDcsMCAtMC41OSwwLjIyTDIuNzQsOC44N0MyLjYyLDkuMDggMi42Niw5LjM0IDIuODYsOS40OGwyLjAzLDEuNThDNC44NCwxMS4zNiA0LjgsMTEuNjkgNC44LDEyczAuMDIsMC42NCAwLjA3LDAuOTRsLTIuMDMsMS41OGMtMC4xOCwwLjE0IC0wLjIzLDAuNDEgLTAuMTIsMC42MWwxLjkyLDMuMzJjMC4xMiwwLjIyIDAuMzcsMC4yOSAwLjU5LDAuMjJsMi4zOSwtMC45NmMwLjUsMC4zOCAxLjAzLDAuNyAxLjYyLDAuOTRsMC4zNiwyLjU0YzAuMDUsMC4yNCAwLjI0LDAuNDEgMC40OCwwLjQxaDMuODRjMC4yNCwwIDAuNDQsLTAuMTcgMC40NywtMC40MWwwLjM2LC0yLjU0YzAuNTksLTAuMjQgMS4xMywtMC41NiAxLjYyLC0wLjk0bDIuMzksMC45NmMwLjIyLDAuMDggMC40NywwIDAuNTksLTAuMjJsMS45MiwtMy4zMmMwLjEyLC0wLjIyIDAuMDcsLTAuNDcgLTAuMTIsLTAuNjFMMTkuMTQsMTIuOTR6TTEyLDE1LjZjLTEuOTgsMCAtMy42LC0xLjYyIC0zLjYsLTMuNnMxLjYyLC0zLjYgMy42LC0zLjZzMy42LDEuNjIgMy42LDMuNlMxMy45OCwxNS42IDEyLDE1LjZ6Ii8+PC9zdmc+"
   asset icoSearch = base64"PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJjdXJyZW50Q29sb3IiIHN0cm9rZS13aWR0aD0iMi4yIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPjxjaXJjbGUgY3g9IjExIiBjeT0iMTEiIHI9IjciLz48cGF0aCBkPSJtMjAgMjAtMy41LTMuNSIvPjwvc3ZnPg=="
@@ -104,6 +104,8 @@ face "quick draw" {
   state moreProvidersOpen = false
   state showCustomProviderForm = false
   state searchSource = "all"
+  state replyKey = ""
+  state replyDraft = ""
   state notificationApp = ""
   state notificationAppName = ""
   state notificationAppQuery = ""
@@ -828,25 +830,93 @@ face "quick draw" {
     }
   }
 
+  when replyKey != "" && (settingsOpen || notificationFilterOpen || !any(shownNotices, row => row.source.key == replyKey && any(row.source.actions ?? [], a => a.reply))) {
+    replyKey = ""
+    replyDraft = ""
+  }
+
   component NoticeRow(n) {
-    Row {
-      align: center
-      gap: 10
+    let actions = n.source.actions ?? []
+    Column {
+      fill: width
+      gap: 7
       padding: [10, 8]
       radius: 10 * controlScale
       background: rowBg
-      onTap: notification("open", n.source.key)
-      Image { src: n.source.icon; size: 28; label: n.source.app }
-      Column {
-        weight: 1; gap: 2
-        Row {
-          align: center; gap: 6
-          HighlightText { label: n.name != "" ? n.name : n.source.app; q: query; textStyle: "body"; weight: 1 }
-          Text { text: fmtTime(n.source.time, "HH:mm"); fontSize: 11; color: secondaryText }
+      Row {
+        align: center
+        gap: 10
+        onTap: notification("open", n.source.key)
+        Image { src: n.source.icon; size: 28; label: n.source.app }
+        Column {
+          weight: 1; gap: 2
+          Row {
+            align: center; gap: 6
+            HighlightText { label: n.name != "" ? n.name : n.source.app; q: query; textStyle: "body"; weight: 1 }
+            Text { text: fmtTime(n.source.time, timePattern); fontSize: 11; color: secondaryText }
+          }
+          Text { text: n.source.app + (n.source.profile != null ? " · " + n.source.profile : "") + (n.source.text != "" ? " · " + n.source.text : ""); style: small; color: secondaryText; maxLines: 2 }
         }
-        Text { text: n.source.app + (n.source.profile != null ? " · " + n.source.profile : "") + (n.source.text != "" ? " · " + n.source.text : ""); style: small; color: secondaryText; maxLines: 2 }
+        if n.source.clearable { Text { text: "×"; color: secondaryText; fontSize: 18; padding: [8, 6]; onTap: notification("dismiss", n.source.key) } }
       }
-      if n.source.clearable { Text { text: "×"; color: secondaryText; fontSize: 18; padding: [8, 6]; onTap: notification("dismiss", n.source.key) } }
+      if replyKey == n.source.key && any(actions, a => a.reply) {
+        Column {
+          gap: 6
+          Row {
+            align: center; gap: 6; padding: [10, 4]; radius: 9 * controlScale
+            background: barBg; border: 1; borderColor: alpha(accent, 0.7)
+            Box {
+              weight: 1; align: start
+              if replyDraft == "" { Text { text: "Reply…"; color: secondaryText; style: body; maxLines: 1 } }
+              Input {
+                text: replyDraft; fill: width; color: foreground
+                underline: false; focus: true; onChange: replyDraft = value
+                onSubmit: {
+                  if replyKey == n.source.key && trim(value) != "" {
+                    notification("reply", n.source.key, trim(value))
+                    replyKey = ""; replyDraft = ""
+                  }
+                }
+              }
+            }
+          }
+          Row {
+            fill: width; align: center; justify: end; gap: 8
+            Text { text: "Cancel"; color: secondaryText; style: small; padding: [12, 8]; onTap: { replyKey = ""; replyDraft = "" } }
+            Text {
+              text: "Send"; color: trim(replyDraft) == "" ? secondaryText : foreground; bold: true; style: small
+              padding: [14, 8]; radius: 9 * controlScale; background: alpha(accent, trim(replyDraft) == "" ? 0.08 : 0.28)
+              onTap: {
+                if replyKey == n.source.key && trim(replyDraft) != "" {
+                  notification("reply", n.source.key, trim(replyDraft))
+                  replyKey = ""; replyDraft = ""
+                }
+              }
+            }
+          }
+        }
+      } else if len(actions) > 0 {
+        Flow {
+          gap: 6
+          padding: [38, 0, 0, 0]
+          for action, index in actions {
+            Text {
+              text: trim(action.title ?? "") != "" ? action.title : action.reply ? "Reply" : "Action ${index + 1}"
+              style: small; bold: true; maxLines: 2; color: foreground
+              padding: [11, 8]; radius: 9 * controlScale
+              background: alpha(accent, 0.17)
+              onTap: {
+                if action.reply {
+                  replyDraft = ""
+                  replyKey = n.source.key
+                } else {
+                  notification("action", n.source.key, index)
+                }
+              }
+            }
+          }
+        }
+      }
     }
   }
 
