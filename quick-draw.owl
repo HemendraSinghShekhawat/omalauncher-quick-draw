@@ -1,7 +1,7 @@
 face "quick draw" {
   padding: 0
   background: minimalMode ? linear(0, 0, 0, 1, [alpha(background, 0.22), alpha(background, 0.06), alpha(background, 0.58)]) : background
-  meta { owl: 29; description: "A KISS-inspired launcher face with history-first search, inline calculator, system toggles, app shortcuts, editable tags and cross-source search"; version: "3.0"; license: "MIT"; category: "productivity" }
+  meta { owl: 29; description: "Find apps, contacts, events and notifications in one search. Pin tags, calculate inline and toggle settings from a KISS-inspired home screen."; version: "3.1"; license: "MIT"; category: "productivity" }
 
   asset icoGear = base64"PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0iY3VycmVudENvbG9yIiBkPSJNMTkuMTQsMTIuOTRjMC4wNCwtMC4zIDAuMDYsLTAuNjEgMC4wNiwtMC45NGMwLC0wLjMyIC0wLjAyLC0wLjY0IC0wLjA3LC0wLjk0bDIuMDMsLTEuNThjMC4xOCwtMC4xNCAwLjIzLC0wLjQxIDAuMTIsLTAuNjFsLTEuOTIsLTMuMzJjLTAuMTIsLTAuMjIgLTAuMzcsLTAuMjkgLTAuNTksLTAuMjJsLTIuMzksMC45NmMtMC41LC0wLjM4IC0xLjAzLC0wLjcgLTEuNjIsLTAuOTRMMTQuNCwyLjgxYy0wLjA0LC0wLjI0IC0wLjI0LC0wLjQxIC0wLjQ4LC0wLjQxaC0zLjg0Yy0wLjI0LDAgLTAuNDMsMC4xNyAtMC40NywwLjQxTDkuMjUsNS4zNUM4LjY2LDUuNTkgOC4xMiw1LjkyIDcuNjMsNi4yOUw1LjI0LDUuMzNjLTAuMjIsLTAuMDggLTAuNDcsMCAtMC41OSwwLjIyTDIuNzQsOC44N0MyLjYyLDkuMDggMi42Niw5LjM0IDIuODYsOS40OGwyLjAzLDEuNThDNC44NCwxMS4zNiA0LjgsMTEuNjkgNC44LDEyczAuMDIsMC42NCAwLjA3LDAuOTRsLTIuMDMsMS41OGMtMC4xOCwwLjE0IC0wLjIzLDAuNDEgLTAuMTIsMC42MWwxLjkyLDMuMzJjMC4xMiwwLjIyIDAuMzcsMC4yOSAwLjU5LDAuMjJsMi4zOSwtMC45NmMwLjUsMC4zOCAxLjAzLDAuNyAxLjYyLDAuOTRsMC4zNiwyLjU0YzAuMDUsMC4yNCAwLjI0LDAuNDEgMC40OCwwLjQxaDMuODRjMC4yNCwwIDAuNDQsLTAuMTcgMC40NywtMC40MWwwLjM2LC0yLjU0YzAuNTksLTAuMjQgMS4xMywtMC41NiAxLjYyLC0wLjk0bDIuMzksMC45NmMwLjIyLDAuMDggMC40NywwIDAuNTksLTAuMjJsMS45MiwtMy4zMmMwLjEyLC0wLjIyIDAuMDcsLTAuNDcgLTAuMTIsLTAuNjFMMTkuMTQsMTIuOTR6TTEyLDE1LjZjLTEuOTgsMCAtMy42LC0xLjYyIC0zLjYsLTMuNnMxLjYyLC0zLjYgMy42LC0zLjZzMy42LDEuNjIgMy42LDMuNlMxMy45OCwxNS42IDEyLDE1LjZ6Ii8+PC9zdmc+"
   asset icoSearch = base64"PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJjdXJyZW50Q29sb3IiIHN0cm9rZS13aWR0aD0iMi4yIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPjxjaXJjbGUgY3g9IjExIiBjeT0iMTEiIHI9IjciLz48cGF0aCBkPSJtMjAgMjAtMy41LTMuNSIvPjwvc3ZnPg=="
@@ -611,20 +611,27 @@ face "quick draw" {
         gap: 1
         HighlightText { label: a.name; q: query; textStyle: compactMode ? "small" : "body" }
         if showTagsLine {
-          Text { text: join(a.appTags, " ") + (a.profile != null ? " · " + a.profile : a.kind == "shortcut" ? " · shortcut" : ""); font: sans; fontSize: 11; color: muted; maxLines: 1 }
+          Row {
+            gap: 4
+            align: center
+            Text { text: join(a.appTags, "  ·  "); font: sans; fontSize: 11; color: mix(foreground, accent, 0.36); padding: [5, 1]; radius: 5; background: alpha(accent, 0.13); maxLines: 1 }
+            if a.profile != null || a.kind == "shortcut" {
+              Text { text: a.profile == "work" ? "Work" : a.profile ?? "Shortcut"; fontSize: 11; color: alpha(foreground, 0.72); maxLines: 1 }
+            }
+          }
         } else if !compactMode && (a.kind == "shortcut" || a.profile != null) {
-          Text { text: a.kind == "shortcut" ? "Shortcut" : a.profile == "work" ? "Work profile" : a.profile; style: small; color: muted; maxLines: 1 }
+          Text { text: a.kind == "shortcut" ? "Shortcut" : a.profile == "work" ? "Work profile" : a.profile; style: small; color: alpha(foreground, 0.72); maxLines: 1 }
         }
       }
       if compactMode && showRowTags && len(a.appTags) > 0 && !manage {
-        Text { text: join(a.appTags.take(3), " "); font: sans; fontSize: 12; color: muted }
+        Text { text: join(a.appTags.take(3), " "); font: sans; fontSize: 12; color: alpha(foreground, 0.72) }
       }
       if manage && activeTag != "" {
         Text { text: isTagged ? "✓" : "○"; fontSize: 16; bold: isTagged; color: isTagged ? accent : muted; padding: [6, 4] }
       } else {
         Text {
           text: "⋯"
-          color: alpha(foreground, 0.35)
+          color: alpha(foreground, 0.58)
           fontSize: 18
           padding: [8, 4]
           onTap: {
@@ -1539,7 +1546,7 @@ face "quick draw" {
   component SearchBar() {
     Row {
       height: 46; align: center; gap: 6; padding: [6, 0]; radius: 12 * corners; background: barBg
-      border: 1; borderColor: query != "" || showAllApps ? alpha(accent, 0.55) : alpha(foreground, 0.14); frost: cardFrost
+      border: 1; borderColor: kbOpen || query != "" || showAllApps ? alpha(accent, 0.88) : alpha(foreground, 0.26); frost: cardFrost
       ripple: false; onLongPress: { clip = paste(); let p = trim(clip); clip = ""; if p != "" { q = p; haptic("light") } }
       Box {
         width: 34; height: 34; align: center; radius: 9 * corners; background: showAllApps ? alpha(accent, 0.22) : alpha(foreground, 0.06)
@@ -1612,12 +1619,12 @@ face "quick draw" {
           Box {
             width: 32; height: 32; align: center; radius: 8 * corners; background: sourceBarOpen || searchSource != "all" ? alpha(accent, 0.2) : transparent
             onTap: sourceBarOpen = !sourceBarOpen
-            Image { src: icoSliders; size: 16; tint: sourceBarOpen || searchSource != "all" ? accent : muted; label: "Sources" }
+            Image { src: icoSliders; size: 16; tint: sourceBarOpen || searchSource != "all" ? accent : alpha(foreground, 0.72); label: "Sources" }
           }
         }
         Box {
           width: 32; height: 32; align: center; radius: 8 * corners; onTap: { settingsOpen = true; confirmResetHistory = false }
-          Image { src: icoGear; size: 17; tint: muted; label: "Settings" }
+          Image { src: icoGear; size: 17; tint: alpha(foreground, 0.72); label: "Settings" }
         }
       }
     }
@@ -1692,6 +1699,20 @@ face "quick draw" {
         fill: true
         padding: [12, 6, 12, 4]
         gap: kbOpen ? 2 : 6
+
+        if idleHome && !kbOpen && !hideHistoryOnIdle && !editShelf && !notificationFilterOpen && layoutOrder[0] == "results" && tileHeight - screenInset > 245 + len(shown) * (compactMode ? 38 : 48) {
+          Row {
+            padding: [10, 12]
+            align: center
+            gap: 12
+            Text { text: fmtTime(now, "HH:mm"); fontSize: 32; bold: true; color: foreground }
+            Column {
+              gap: 1
+              Text { text: fmtTime(now, "EEEE"); fontSize: 14; bold: true; color: accent }
+              Text { text: fmtTime(now, "d MMMM"); fontSize: 12; color: alpha(foreground, 0.76) }
+            }
+          }
+        }
 
         // Contextual top bar: hidden in calm idle KISS mode, shown when browsing/managing/filtering
         if !kbOpen && (manage || editShelf || showAllApps || activeTag != "" || mode == "favorites" || searchSource != "all" || toast != "") {
@@ -2042,7 +2063,7 @@ face "quick draw" {
                     onTap: { haptic("light"); historyDropdownOpen = !historyDropdownOpen }
                     Text {
                       text: (historyMode == "recent" ? "Recent" : historyMode == "frequent" ? "Most used" : historyMode == "time" ? "Around this hour" : "Frecency") + " ▾"
-                      fontSize: 11
+                      fontSize: 12
                       color: alpha(foreground, 0.85)
                     }
                   }
@@ -2081,8 +2102,8 @@ face "quick draw" {
                 Spacer { weight: 1 }
                 Text {
                   text: "All apps (${len(visibleApps)})"
-                  fontSize: 11
-                  color: alpha(foreground, 0.78)
+                  fontSize: 12
+                  color: alpha(foreground, 0.9)
                   padding: [9, 5]
                   radius: 7 * corners
                   background: chipBg
