@@ -1,7 +1,7 @@
 face "quick draw" {
   padding: 0
   background: minimalMode ? linear(0, 0, 0, 1, [alpha(background, 0.22), alpha(background, 0.06), alpha(background, 0.58)]) : background
-  meta { owl: 29; description: "Find apps, contacts, events and notifications in one search. Pin tags, calculate inline and toggle settings from a KISS-inspired home screen."; version: "3.2"; license: "MIT"; category: "productivity" }
+  meta { owl: 29; description: "Find apps, contacts, events and notifications in one search. Pin tags, calculate inline and toggle settings from a KISS-inspired home screen."; version: "3.3"; license: "MIT"; category: "productivity" }
 
   asset icoGear = base64"PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0iY3VycmVudENvbG9yIiBkPSJNMTkuMTQsMTIuOTRjMC4wNCwtMC4zIDAuMDYsLTAuNjEgMC4wNiwtMC45NGMwLC0wLjMyIC0wLjAyLC0wLjY0IC0wLjA3LC0wLjk0bDIuMDMsLTEuNThjMC4xOCwtMC4xNCAwLjIzLC0wLjQxIDAuMTIsLTAuNjFsLTEuOTIsLTMuMzJjLTAuMTIsLTAuMjIgLTAuMzcsLTAuMjkgLTAuNTksLTAuMjJsLTIuMzksMC45NmMtMC41LC0wLjM4IC0xLjAzLC0wLjcgLTEuNjIsLTAuOTRMMTQuNCwyLjgxYy0wLjA0LC0wLjI0IC0wLjI0LC0wLjQxIC0wLjQ4LC0wLjQxaC0zLjg0Yy0wLjI0LDAgLTAuNDMsMC4xNyAtMC40NywwLjQxTDkuMjUsNS4zNUM4LjY2LDUuNTkgOC4xMiw1LjkyIDcuNjMsNi4yOUw1LjI0LDUuMzNjLTAuMjIsLTAuMDggLTAuNDcsMCAtMC41OSwwLjIyTDIuNzQsOC44N0MyLjYyLDkuMDggMi42Niw5LjM0IDIuODYsOS40OGwyLjAzLDEuNThDNC44NCwxMS4zNiA0LjgsMTEuNjkgNC44LDEyczAuMDIsMC42NCAwLjA3LDAuOTRsLTIuMDMsMS41OGMtMC4xOCwwLjE0IC0wLjIzLDAuNDEgLTAuMTIsMC42MWwxLjkyLDMuMzJjMC4xMiwwLjIyIDAuMzcsMC4yOSAwLjU5LDAuMjJsMi4zOSwtMC45NmMwLjUsMC4zOCAxLjAzLDAuNyAxLjYyLDAuOTRsMC4zNiwyLjU0YzAuMDUsMC4yNCAwLjI0LDAuNDEgMC40OCwwLjQxaDMuODRjMC4yNCwwIDAuNDQsLTAuMTcgMC40NywtMC40MWwwLjM2LC0yLjU0YzAuNTksLTAuMjQgMS4xMywtMC41NiAxLjYyLC0wLjk0bDIuMzksMC45NmMwLjIyLDAuMDggMC40NywwIDAuNTksLTAuMjJsMS45MiwtMy4zMmMwLjEyLC0wLjIyIDAuMDcsLTAuNDcgLTAuMTIsLTAuNjFMMTkuMTQsMTIuOTR6TTEyLDE1LjZjLTEuOTgsMCAtMy42LC0xLjYyIC0zLjYsLTMuNnMxLjYyLC0zLjYgMy42LC0zLjZzMy42LDEuNjIgMy42LDMuNlMxMy45OCwxNS42IDEyLDE1LjZ6Ii8+PC9zdmc+"
   asset icoSearch = base64"PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJjdXJyZW50Q29sb3IiIHN0cm9rZS13aWR0aD0iMi4yIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPjxjaXJjbGUgY3g9IjExIiBjeT0iMTEiIHI9IjciLz48cGF0aCBkPSJtMjAgMjAtMy41LTMuNSIvPjwvc3ZnPg=="
@@ -55,6 +55,14 @@ face "quick draw" {
   state hideHistoryOnIdle = false persist
   state historyLimit = 10 persist
   state compactMode = false persist
+  state clockFont = "mono" persist
+  state clockSize = 32 persist
+  state clockAlign = "start" persist
+  state clockBold = true persist
+  state clockAccent = false persist
+  state clock12 = false persist
+  state datePattern = "d MMMM" persist
+  state clockEditor = false
   state headerMode = "clock" persist
   state cornerMode = "soft" persist
   state appIconDp = 0 persist
@@ -288,7 +296,10 @@ face "quick draw" {
   let sourceLabel = searchSource == "apps" ? "Apps" : searchSource == "notifications" ? "Notifs" : searchSource == "calendar" ? "Events" : searchSource == "contacts" ? "People" : searchSource == "web" ? "Search" : "All"
   let sourceStripVisible = sourcePickerStyle == "dropdown" || showSourceBar || sourceBarOpen || query != "" || searchSource != "all"
   let resultsAboveSearch = indexOf(layoutOrder, "results") < indexOf(layoutOrder, "search")
-  let historySpace = (tileHeight ?? 0) - screenInset - 60 - (sourceStripVisible ? 40 : 0)
+  let headerVisible = headerMode != "off"
+  let slimHeader = kbOpen || tileHeight - screenInset < 400 || tileWidth < 285
+  let timePattern = clock12 ? "h:mm a" : "HH:mm"
+  let historySpace = (tileHeight ?? 0) - screenInset - 60 - (headerVisible ? 32 : 0) - (sourceStripVisible ? 40 : 0)
   let wholeRows = floor(historySpace / historyRowHeight)
   let reverseResults = resultDirection == "bottom" ? true : resultDirection == "top" ? false : resultsAboveSearch
 
@@ -424,8 +435,7 @@ face "quick draw" {
   let notificationHits = len(rankedNotices) > 0 ? (query == "" || notificationSort == "recent" ? rankedNotices.sortBy(n => -n.source.time) : rankedNotices) : []
   let shownNotices = searchSource == "all" ? notificationHits.take(5) : notificationHits
 
-  let headerVisible = headerMode != "off" && idleHome && !kbOpen && !editShelf && !notificationFilterOpen && tileHeight - screenInset > 400 && tileWidth >= 240
-  let nextEvent = headerVisible && headerMode == "event" && scopeCalendar && calendarData.granted ? first(calendarData.events.filter(e => e.start >= now)) : null
+  let nextEvent = idleHome && !slimHeader && !editShelf && !notificationFilterOpen && headerMode == "event" && scopeCalendar && calendarData.granted ? first(calendarData.events.filter(e => e.start >= now)) : null
   let calendarMode = searchSource == "calendar" || (searchSource == "all" && query != "")
   let eventRows = calendarMode && scopeCalendar && calendarData.granted ? calendarData.events.map(e => ({key: "event:" + e.id, name: e.title, alias: e.location + " " + e.calendar, source: e})) : []
   let eventHits = len(eventRows) > 0 ? (query != "" ? rank(eventRows, query) : eventRows) : []
@@ -962,6 +972,27 @@ face "quick draw" {
     }
   }
 
+  component ClockLine(slim) {
+    let displaySize = slim ? min(19, clockSize) : min(clockSize, floor((tileWidth - 52) / (clock12 ? 8.2 : 6.5)))
+    let dateSize = slim ? 12 : clamp(floor(displaySize * 0.44), 12, 17)
+    Row {
+      fill: width
+      align: center
+      justify: clockAlign
+      gap: slim ? 8 : 12
+      Text { text: fmtTime(now, timePattern); font: clockFont; fontSize: displaySize; bold: clockBold; color: clockAccent ? accent : foreground; maxLines: 1 }
+      if slim {
+        Text { text: fmtTime(now, "EEE d MMM"); font: clockFont; fontSize: dateSize; color: secondaryText; maxLines: 1 }
+      } else {
+        Column {
+          gap: 1
+          Text { text: fmtTime(now, "EEEE"); font: clockFont; fontSize: dateSize; bold: clockBold; color: mix(foreground, accent, 0.65); maxLines: 1 }
+          Text { text: fmtTime(now, datePattern); font: clockFont; fontSize: dateSize - 1; color: secondaryText; maxLines: 1 }
+        }
+      }
+    }
+  }
+
   component SettingsView() {
     let layoutKey = join(layoutOrder, ",")
     Column {
@@ -1053,6 +1084,82 @@ face "quick draw" {
                 text: header.label; style: small; bold: selected; padding: [10, 8]; radius: 8 * controlScale
                 color: selected ? foreground : secondaryText; background: selected ? alpha(accent, 0.24) : alpha(foreground, 0.06)
                 border: selected ? 1 : 0; borderColor: accent; onTap: headerMode = header.id
+              }
+            }
+          }
+          if headerMode != "off" {
+            Text {
+              text: clockEditor ? "▾ Clock & date style" : "▸ Clock & date style"
+              style: body; color: foreground; padding: [10, 8]; radius: 8 * controlScale
+              background: alpha(foreground, 0.07); onTap: clockEditor = !clockEditor
+            }
+            if clockEditor {
+              ClockLine { slim: false }
+              Text { text: "Font"; style: small; color: secondaryText }
+              Flow {
+                gap: 6
+                for choice in [{value: "mono", label: "Mono"}, {value: "sans", label: "Sans"}, {value: "serif", label: "Serif"}] key choice.value {
+                  let selected = clockFont == choice.value
+                  Text {
+                    text: choice.label; style: small; bold: selected; padding: [10, 8]; radius: 8 * controlScale
+                    color: selected ? foreground : secondaryText; background: selected ? alpha(accent, 0.24) : alpha(foreground, 0.06)
+                    border: selected ? 1 : 0; borderColor: accent; onTap: clockFont = choice.value
+                  }
+                }
+              }
+              Text { text: "Size"; style: small; color: secondaryText }
+              Flow {
+                gap: 6
+                for choice in [{value: 22, label: "22"}, {value: 26, label: "26"}, {value: 32, label: "32"}, {value: 38, label: "38"}, {value: 44, label: "44"}] key choice.value {
+                  let selected = clockSize == choice.value
+                  Text {
+                    text: choice.label; style: small; bold: selected; padding: [10, 8]; radius: 8 * controlScale
+                    color: selected ? foreground : secondaryText; background: selected ? alpha(accent, 0.24) : alpha(foreground, 0.06)
+                    border: selected ? 1 : 0; borderColor: accent; onTap: clockSize = choice.value
+                  }
+                }
+              }
+              Text { text: "Alignment"; style: small; color: secondaryText }
+              Flow {
+                gap: 6
+                for choice in [{value: "start", label: "Left"}, {value: "center", label: "Centre"}, {value: "end", label: "Right"}] key choice.value {
+                  let selected = clockAlign == choice.value
+                  Text {
+                    text: choice.label; style: small; bold: selected; padding: [10, 8]; radius: 8 * controlScale
+                    color: selected ? foreground : secondaryText; background: selected ? alpha(accent, 0.24) : alpha(foreground, 0.06)
+                    border: selected ? 1 : 0; borderColor: accent; onTap: clockAlign = choice.value
+                  }
+                }
+              }
+              Text { text: "Date"; style: small; color: secondaryText }
+              Flow {
+                gap: 6
+                for choice in [{value: "d MMMM", label: fmtTime(now, "d MMMM")}, {value: "MMM d", label: fmtTime(now, "MMM d")}, {value: "dd/MM/yyyy", label: fmtTime(now, "dd/MM/yyyy")}, {value: "yyyy-MM-dd", label: fmtTime(now, "yyyy-MM-dd")}] key choice.value {
+                  let selected = datePattern == choice.value
+                  Text {
+                    text: choice.label; style: small; bold: selected; padding: [10, 8]; radius: 8 * controlScale
+                    color: selected ? foreground : secondaryText; background: selected ? alpha(accent, 0.24) : alpha(foreground, 0.06)
+                    border: selected ? 1 : 0; borderColor: accent; onTap: datePattern = choice.value
+                  }
+                }
+              }
+              Flow {
+                gap: 6
+                for flag in [{id: "bold", label: "Bold", on: clockBold}, {id: "accent", label: "Accent", on: clockAccent}, {id: "12h", label: "12-hour", on: clock12}] key flag.id {
+                  Text {
+                    text: (flag.on ? "✓ " : "○ ") + flag.label; style: small; color: foreground
+                    padding: [10, 8]; radius: 8 * controlScale; background: flag.on ? alpha(accent, 0.24) : alpha(foreground, 0.06)
+                    onTap: {
+                      if flag.id == "bold" { clockBold = !clockBold }
+                      else if flag.id == "accent" { clockAccent = !clockAccent }
+                      else { clock12 = !clock12 }
+                    }
+                  }
+                }
+              }
+              Text {
+                text: "Reset clock style"; style: small; color: secondaryText; padding: [10, 8]
+                onTap: { clockFont = "mono"; clockSize = 32; clockAlign = "start"; clockBold = true; clockAccent = false; clock12 = false; datePattern = "d MMMM" }
               }
             }
           }
@@ -1782,18 +1889,8 @@ face "quick draw" {
         if headerVisible {
           Column {
             gap: 8
-            padding: [10, 10]
-            Row {
-              align: center
-              gap: 12
-              Text { text: fmtTime(now, "HH:mm"); fontSize: 32; bold: true; color: foreground }
-              Column {
-                gap: 1
-                weight: 1
-                Text { text: fmtTime(now, "EEEE"); fontSize: 14; bold: true; color: mix(foreground, accent, 0.65); maxLines: 1 }
-                Text { text: fmtTime(now, "d MMMM"); fontSize: 12; color: secondaryText; maxLines: 1 }
-              }
-            }
+            padding: slimHeader ? [6, 2] : [10, 8]
+            ClockLine { slim: slimHeader }
             if nextEvent != null {
               Row {
                 align: center
@@ -1806,7 +1903,7 @@ face "quick draw" {
                 Column {
                   weight: 1
                   gap: 2
-                  Text { text: nextEvent.allDay ? fmtTime(nextEvent.start, "EEE d MMM") + " · All day" : fmtTime(nextEvent.start, "EEE d MMM · HH:mm"); style: small; color: secondaryText; maxLines: 1 }
+                  Text { text: nextEvent.allDay ? fmtTime(nextEvent.start, "EEE d MMM") + " · All day" : fmtTime(nextEvent.start, "EEE d MMM · " + timePattern); style: small; color: secondaryText; maxLines: 1 }
                   Text { text: nextEvent.title == "" ? "Calendar event" : nextEvent.title; style: body; bold: true; color: foreground; maxLines: 1 }
                 }
                 Text { text: "›"; fontSize: 18; color: secondaryText }
