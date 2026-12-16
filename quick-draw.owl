@@ -55,6 +55,8 @@ face "quick draw" {
   state hideHistoryOnIdle = false persist
   state historyLimit = 10 persist
   state compactMode = false persist
+  state appIconDp = 0 persist
+  state rowPaddingDp = -1 persist
   state showRowTags = true persist
   state showSourceBar = false persist
   state sourcePickerStyle = "tabs" persist
@@ -227,7 +229,8 @@ face "quick draw" {
   let accentCardBg = minimalMode ? alpha(mix(background, accent, 0.14), max(tileOpacity, 0.88)) : alpha(accent, 0.15)
   let barBg = minimalMode ? alpha(background, max(tileOpacity, 0.86)) : alpha(foreground, 0.08)
   let chipBg = minimalMode ? alpha(background, max(tileOpacity, 0.78)) : alpha(foreground, 0.065)
-  let iconSize = compactMode ? 28 : 36
+  let iconSize = appIconDp > 0 ? appIconDp : compactMode ? 28 : 36
+  let rowPadding = rowPaddingDp >= 0 ? rowPaddingDp : compactMode ? 5 : 6
   let hlColor = accent
 
   component HighlightText(label, q, textStyle = "body") {
@@ -275,7 +278,7 @@ face "quick draw" {
   // Query and mode flags
   let query = lower(trim(q))
   let kbOpen = screenInset >= 120
-  let historyRowHeight = compactMode ? 38 : 48
+  let historyRowHeight = max(iconSize, compactMode ? 28 : 36) + 2 * rowPadding
   let favoriteKeys = favorites + shelf.filter(x => x.kind == "app").map(x => x.value)
   let idleHome = query == "" && activeTag == "" && mode == "all" && !showAllApps && !manage && searchSource == "all"
   let needsSetup = !setupDismissed && len(tags) == 0 && len(shelf) == 0 && idleHome && !manage && !editShelf
@@ -573,7 +576,7 @@ face "quick draw" {
     Row {
       align: center
       gap: compactMode ? 10 : 12
-      padding: compactMode ? [9, 5] : [10, 6]
+      padding: [compactMode ? 9 : 10, rowPadding]
       radius: 10 * corners
       background: isTagged ? accentCardBg : kbOpen || !minimalMode ? transparent : rowBg
       border: isTagged ? 1 : 0
@@ -993,6 +996,34 @@ face "quick draw" {
                   else { manage = !manage; activeTag = ""; confirmDeleteTag = ""; searchSource = "apps" }
                   settingsOpen = false
                 }
+              }
+            }
+          }
+        }
+        Column {
+          gap: 8; padding: [12, 10]; background: alpha(surface, 0.65); border: 1; borderColor: alpha(border, 0.8); radius: 12 * corners
+          Text { text: "APPEARANCE"; style: small; color: secondaryText }
+          Text { text: "App icons · ${iconSize} dp"; style: body; color: foreground }
+          Flow {
+            gap: 6
+            for dp in [0, 24, 28, 32, 36, 40, 48] key dp {
+              let selected = appIconDp == dp
+              Text {
+                text: dp == 0 ? "Auto" : str(dp); style: small; bold: selected; padding: [10, 8]; radius: 8 * corners
+                color: selected ? foreground : secondaryText; background: selected ? alpha(accent, 0.24) : alpha(foreground, 0.06)
+                border: selected ? 1 : 0; borderColor: accent; onTap: appIconDp = dp
+              }
+            }
+          }
+          Text { text: "Row spacing"; style: body; color: foreground }
+          Flow {
+            gap: 6
+            for space in [{dp: -1, label: "Auto"}, {dp: 3, label: "Tight"}, {dp: 6, label: "Regular"}, {dp: 10, label: "Roomy"}] key space.dp {
+              let selected = rowPaddingDp == space.dp
+              Text {
+                text: space.label; style: small; bold: selected; padding: [10, 8]; radius: 8 * corners
+                color: selected ? foreground : secondaryText; background: selected ? alpha(accent, 0.24) : alpha(foreground, 0.06)
+                border: selected ? 1 : 0; borderColor: accent; onTap: rowPaddingDp = space.dp
               }
             }
           }
@@ -2353,11 +2384,11 @@ face "quick draw" {
                     }
                   }
                   if provider.appIcon != null {
-                    Image { src: provider.appIcon; size: compactMode ? 28 : 34; label: provider.name }
+                    Image { src: provider.appIcon; size: appIconDp > 0 ? appIconDp : compactMode ? 28 : 34; label: provider.name }
                   } else {
                     Box {
-                      width: compactMode ? 28 : 34
-                      height: compactMode ? 28 : 34
+                      width: appIconDp > 0 ? appIconDp : compactMode ? 28 : 34
+                      height: appIconDp > 0 ? appIconDp : compactMode ? 28 : 34
                       align: center
                       radius: 8 * corners
                       background: alpha(foreground, 0.08)
