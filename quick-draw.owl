@@ -2254,6 +2254,7 @@ face "quick draw" {
             lazy: true
             weight: 1
             reverse: (idleHome && !kbOpen || searchSource == "contacts") && resultDirection == "auto" ? false : reverseResults
+            justify: reverseResults && !(idleHome && !kbOpen && resultDirection == "auto") && !(searchSource == "contacts" && query == "" && resultDirection == "auto") ? "end" : "start"
             gap: 0
 
             // 1. Inline Calculator Result (closest to thumb when typing math)
