@@ -274,12 +274,15 @@ face "quick draw" {
   // Query and mode flags
   let query = lower(trim(q))
   let kbOpen = screenInset >= 120
+  let historyRowHeight = compactMode ? 38 : 48
   let favoriteKeys = favorites + shelf.filter(x => x.kind == "app").map(x => x.value)
   let idleHome = query == "" && activeTag == "" && mode == "all" && !showAllApps && !manage && searchSource == "all"
   let needsSetup = !setupDismissed && len(tags) == 0 && len(shelf) == 0 && idleHome && !manage && !editShelf
   let sourceLabel = searchSource == "apps" ? "Apps" : searchSource == "notifications" ? "Notifs" : searchSource == "calendar" ? "Events" : searchSource == "contacts" ? "People" : searchSource == "web" ? "Search" : "All"
   let sourceStripVisible = sourcePickerStyle == "dropdown" || showSourceBar || sourceBarOpen || query != "" || searchSource != "all"
   let resultsAboveSearch = indexOf(layoutOrder, "results") < indexOf(layoutOrder, "search")
+  let historySpace = (tileHeight ?? 0) - screenInset - 60 - (sourceStripVisible ? 40 : 0)
+  let wholeRows = floor(historySpace / historyRowHeight)
   let reverseResults = resultDirection == "bottom" ? true : resultDirection == "top" ? false : resultsAboveSearch
 
   // O(1) lookup maps for tags, hidden apps, and excluded history
@@ -1700,7 +1703,7 @@ face "quick draw" {
         padding: [12, 6, 12, 4]
         gap: kbOpen ? 2 : 6
 
-        if idleHome && !kbOpen && !hideHistoryOnIdle && !editShelf && !notificationFilterOpen && layoutOrder[0] == "results" && tileHeight - screenInset > 245 + len(shown) * (compactMode ? 38 : 48) {
+        if idleHome && !kbOpen && !hideHistoryOnIdle && !editShelf && !notificationFilterOpen && layoutOrder[0] == "results" && tileHeight - screenInset > 245 + len(shown) * historyRowHeight {
           Row {
             padding: [10, 12]
             align: center
@@ -1907,6 +1910,25 @@ face "quick draw" {
                     Text { text: appLabel; style: body; color: notificationApp == appKey ? accent : foreground; weight: 1; maxLines: 1 }
                     Text { text: "${len(notices.items.filter(i => i.package + "|" + (i.profile ?? "") == appKey))}"; style: small; color: muted }
                   }
+                }
+              }
+            }
+          }
+        } else if kbOpen && idleHome && !needsSetup && len(shown) > 0 && wholeRows > 0 && !editShelf {
+          Box {
+            weight: 1
+            fill: width
+            align: reverseResults ? "bottomStart" : "topStart"
+            Column {
+              lazy: true
+              reverse: reverseResults
+              height: min(wholeRows, len(shown)) * historyRowHeight
+              gap: 0
+              for a in shown key a.key {
+                Box {
+                  height: historyRowHeight
+                  align: center
+                  AppRow { a: a }
                 }
               }
             }
