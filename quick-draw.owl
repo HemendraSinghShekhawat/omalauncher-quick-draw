@@ -2034,10 +2034,73 @@ face "quick draw" {
         } else if idleHome && hideHistoryOnIdle {
           Spacer { weight: 1 }
         } else {
+          // History sort dropdown & All apps pill above the idle history list
+          if idleHome && len(shown) > 0 && !kbOpen && sourcePickerStyle != "dropdown" {
+            Row {
+              align: center
+              padding: [2, 2]
+              Box {
+                Row {
+                  align: center
+                  gap: 4
+                  padding: [9, 5]
+                  radius: 7 * controlScale
+                  background: chipBg
+                  onTap: { haptic("light"); historyDropdownOpen = !historyDropdownOpen }
+                  Text {
+                    text: (historyMode == "recent" ? "Recent" : historyMode == "frequent" ? "Most used" : historyMode == "time" ? "Around this hour" : "Frecency") + " ▾"
+                    fontSize: 12
+                    color: alpha(foreground, 0.85)
+                  }
+                }
+                Popup {
+                  visible: historyDropdownOpen
+                  position: "below"
+                  onDismiss: historyDropdownOpen = false
+                  width: 190
+                  gap: 2
+                  padding: [6, 6]
+                  Text { text: "SORT HISTORY BY"; fontSize: 10; color: secondaryText; padding: [8, 4] }
+                  for opt in [
+                    {id: "frecency", label: "Frecency"},
+                    {id: "time", label: "Around this hour"},
+                    {id: "recent", label: "Recent"},
+                    {id: "frequent", label: "Most used"}
+                  ] key opt.id {
+                    Row {
+                      fill: width
+                      align: center
+                      gap: 10
+                      padding: [10, 8]
+                      radius: 8 * controlScale
+                      background: historyMode == opt.id ? alpha(accent, 0.22) : transparent
+                      onTap: {
+                        haptic("light")
+                        historyMode = opt.id
+                        historyDropdownOpen = false
+                      }
+                      Text { text: historyMode == opt.id ? "✓" : "○"; fontSize: 12; bold: historyMode == opt.id; color: historyMode == opt.id ? accent : secondaryText }
+                      Text { text: opt.label; style: body; bold: historyMode == opt.id; color: foreground; weight: 1; maxLines: 1 }
+                    }
+                  }
+                }
+              }
+              Spacer { weight: 1 }
+              Text {
+                text: "All apps (${len(visibleApps)})"
+                fontSize: 12
+                color: alpha(foreground, 0.9)
+                padding: [9, 5]
+                radius: 7 * controlScale
+                background: chipBg
+                onTap: showAllApps = true
+              }
+            }
+          }
           Column {
             lazy: true
             weight: 1
-            reverse: reverseResults
+            reverse: idleHome && !kbOpen && resultDirection == "auto" ? false : reverseResults
             gap: compactMode ? 3 : 5
 
             // 1. Inline Calculator Result (closest to thumb when typing math)
@@ -2168,69 +2231,7 @@ face "quick draw" {
               AppRow { a: a }
             }
 
-            // History sort dropdown & All apps pill above the idle history list
-            if idleHome && len(shown) > 0 && !kbOpen && sourcePickerStyle != "dropdown" {
-              Row {
-                align: center
-                padding: [2, 2]
-                Box {
-                  Row {
-                    align: center
-                    gap: 4
-                    padding: [9, 5]
-                    radius: 7 * controlScale
-                    background: chipBg
-                    onTap: { haptic("light"); historyDropdownOpen = !historyDropdownOpen }
-                    Text {
-                      text: (historyMode == "recent" ? "Recent" : historyMode == "frequent" ? "Most used" : historyMode == "time" ? "Around this hour" : "Frecency") + " ▾"
-                      fontSize: 12
-                      color: alpha(foreground, 0.85)
-                    }
-                  }
-                  Popup {
-                    visible: historyDropdownOpen
-                    position: "below"
-                    onDismiss: historyDropdownOpen = false
-                    width: 190
-                    gap: 2
-                    padding: [6, 6]
-                    Text { text: "SORT HISTORY BY"; fontSize: 10; color: secondaryText; padding: [8, 4] }
-                    for opt in [
-                      {id: "frecency", label: "Frecency"},
-                      {id: "time", label: "Around this hour"},
-                      {id: "recent", label: "Recent"},
-                      {id: "frequent", label: "Most used"}
-                    ] key opt.id {
-                      Row {
-                        fill: width
-                        align: center
-                        gap: 10
-                        padding: [10, 8]
-                        radius: 8 * controlScale
-                        background: historyMode == opt.id ? alpha(accent, 0.22) : transparent
-                        onTap: {
-                          haptic("light")
-                          historyMode = opt.id
-                          historyDropdownOpen = false
-                        }
-                        Text { text: historyMode == opt.id ? "✓" : "○"; fontSize: 12; bold: historyMode == opt.id; color: historyMode == opt.id ? accent : secondaryText }
-                        Text { text: opt.label; style: body; bold: historyMode == opt.id; color: foreground; weight: 1; maxLines: 1 }
-                      }
-                    }
-                  }
-                }
-                Spacer { weight: 1 }
-                Text {
-                  text: "All apps (${len(visibleApps)})"
-                  fontSize: 12
-                  color: alpha(foreground, 0.9)
-                  padding: [9, 5]
-                  radius: 7 * controlScale
-                  background: chipBg
-                  onTap: showAllApps = true
-                }
-              }
-            }
+
             }
 
             // 3. Direct Phone Number Actions (for unsaved numbers too)
