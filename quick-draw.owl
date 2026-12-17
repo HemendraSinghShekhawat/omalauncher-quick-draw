@@ -253,14 +253,15 @@ face "quick draw" {
     let hasSub = q != "" && contains(lo, q)
     let beforeLen = hasSub ? len(first(split(lo, q))) : 0
     let matchEnd = hasSub ? beforeLen + len(q) : 0
-    let fuzzyWalk = !hasSub && q != "" && len(raw) <= 64 ? reduce(
+    let fuzzyWalk = !hasSub && len(q) > 1 && len(q) <= len(raw) && len(raw) <= 64 ? reduce(
       range(len(raw)),
-      (st, idx) => st.qi < len(q) && lower(sub(raw, idx, idx + 1)) == sub(q, st.qi, st.qi + 1)
-        ? {qi: st.qi + 1, parts: st.parts + [{text: sub(raw, idx, idx + 1), bold: true, fontWeight: 900, color: hlColor}]}
-        : {qi: st.qi, parts: st.parts + [sub(raw, idx, idx + 1)]},
-      {qi: 0, parts: []}
+      (st, idx) => st.qi < len(q) && sub(lo, idx, idx + 1) == sub(q, st.qi, st.qi + 1)
+        ? {qi: st.qi + 1, buf: "", parts: (st.buf != "" ? st.parts + [st.buf] : st.parts) + [{text: sub(raw, idx, idx + 1), bold: true, fontWeight: 900, color: hlColor}]}
+        : {qi: st.qi, buf: st.buf + sub(raw, idx, idx + 1), parts: st.parts},
+      {qi: 0, buf: "", parts: []}
     ) : null
     let hasFuzzy = fuzzyWalk != null && fuzzyWalk.qi == len(q)
+    let fuzzySpans = hasFuzzy ? (fuzzyWalk.buf != "" ? fuzzyWalk.parts + [fuzzyWalk.buf] : fuzzyWalk.parts) : []
     if hasSub {
       Text {
         spans: [
@@ -274,7 +275,7 @@ face "quick draw" {
       }
     } else if hasFuzzy {
       Text {
-        spans: fuzzyWalk.parts
+        spans: fuzzySpans
         style: textStyle
         color: alpha(foreground, 0.44)
         maxLines: 1
@@ -306,18 +307,20 @@ face "quick draw" {
   let wholeRows = floor(historySpace / historyRowHeight)
   let reverseResults = resultDirection == "bottom" ? true : resultDirection == "top" ? false : resultsAboveSearch
 
-  // O(1) lookup maps for tags, hidden apps, and excluded history
+  // O(1) lookup maps for tags, shelf tags, hidden apps, and excluded history
   let hiddenMap = reduce(hiddenApps, (m, k) => set(m, k, true), {})
   let excludedMap = reduce(excludedHistory, (m, k) => set(m, k, true), {})
+  let shelfTagMap = reduce(shelf.filter(x => x.kind == "tag"), (m, x) => set(m, x.value, true), {})
   let tagPairs = flatten(tags.map(t => t.apps.map(k => ({key: k, tag: t.name}))))
   let tagsByApp = groupBy(tagPairs, x => x.key)
+  let tagNamesByApp = reduce(entries(tagsByApp), (m, e) => set(m, e.key, e.value.map(x => x.tag)), {})
 
   // Enrich apps in a single pass using O(1) tag map; build appsByKey for instant shelf/edit lookups
   let allEnrichedApps = d.apps.map(a => merge(a, {
     origName: a.name,
     name: get(appRenames, a.key, "") != "" ? get(appRenames, a.key, "") : a.name,
-    appTags: get(tagsByApp, a.key, []).map(x => x.tag),
-    alias: (a.alias ?? "") + " " + a.name + " " + get(appAliases, a.key, "") + " " + join(get(tagsByApp, a.key, []).map(x => x.tag), " ")
+    appTags: get(tagNamesByApp, a.key, []),
+    alias: (a.alias ?? "") + " " + a.name + " " + get(appAliases, a.key, "") + " " + join(get(tagNamesByApp, a.key, []), " ")
   }))
   let visibleApps = allEnrichedApps.filter(a => !get(hiddenMap, a.key, false))
   let appsByKey = reduce(allEnrichedApps, (m, a) => set(m, a.key, a), {})
@@ -326,26 +329,31 @@ face "quick draw" {
   // History ranking: O(apps + history) via groupBy, skipped entirely while searching or when idle history is hidden
   let needHistory = idleHome && !hideHistoryOnIdle && scopeApps
   let currentHour = needHistory && historyMode == "time" ? num(fmtTime(now, "HH"), 0) : 0
-  let historyByKey = needHistory ? groupBy(launchHistory, h => h.key) : {}
+  let historySource = needHistory && historyMode == "time"
+    ? launchHistory.map(h => ({key: h.key, time: h.time, diff: abs(num(fmtTime(h.time, "HH"), 0) - currentHour)}))
+    : launchHistory
+  let historyByKey = needHistory ? groupBy(historySource, h => h.key) : {}
   let historyCandidates = needHistory ? visibleApps.filter(a => !get(excludedMap, a.key, false) && (a.last != null || len(get(historyByKey, a.key, [])) > 0)) : []
   let historySorted = needHistory ? historyCandidates.sortBy(a => historyMode == "recent" ? -max(num(a.last, 0), num(first(get(historyByKey, a.key, [])).time, 0)) :
     historyMode == "frequent" ? -(num(a.score, 0) + len(get(historyByKey, a.key, []))) :
-    historyMode == "time" ? -sum(get(historyByKey, a.key, []), h => 12 - min(abs(num(fmtTime(h.time, "HH"), 0) - currentHour), 24 - abs(num(fmtTime(h.time, "HH"), 0) - currentHour))) :
+    historyMode == "time" ? -sum(get(historyByKey, a.key, []), h => 12 - min(h.diff, 24 - h.diff)) :
     -(num(a.score, 0) + sum(get(historyByKey, a.key, []), h => 1 / (1 + max(0, now - h.time) / 86400)))) : []
   let idleHistory = needHistory ? historySorted.take(historyLimit) : []
 
-  // App pool & list selection (skip full alphabetical sort while idle on history)
+  // App pool & list selection (skip full alphabetical sort while idle on history or actively searching)
   let showAppSource = searchSource == "all" || searchSource == "apps"
-  let needAlpha = manage || (!idleHome && showAppSource && scopeApps)
+  let needPool = manage || (!idleHome && showAppSource && scopeApps)
+  let needAlpha = !manage && query == "" && needPool
   let alphaApps = needAlpha ? visibleApps.sortBy(a => lower(a.name)) : []
   let activeTagApps = activeTag != "" ? first(tags.filter(t => t.name == activeTag)).apps ?? [] : []
   let activeTagMap = activeTag != "" ? reduce(activeTagApps, (m, k) => set(m, k, true), {}) : {}
   let favoriteMap = mode == "favorites" ? reduce(favoriteKeys, (m, k) => set(m, k, true), {}) : {}
-  let pool = !needAlpha ? [] :
-    manage ? allEnrichedApps.sortBy(a => lower(a.name)) :
-    mode == "favorites" ? alphaApps.filter(a => get(favoriteMap, a.key, false)) :
-    activeTag != "" ? alphaApps.filter(a => get(activeTagMap, a.key, false)) :
-    alphaApps
+  let basePool = needAlpha ? alphaApps : visibleApps
+  let pool = !needPool ? [] :
+    manage ? (query == "" ? allEnrichedApps.sortBy(a => lower(a.name)) : allEnrichedApps) :
+    mode == "favorites" ? basePool.filter(a => get(favoriteMap, a.key, false)) :
+    activeTag != "" ? basePool.filter(a => get(activeTagMap, a.key, false)) :
+    basePool
   let shown = !(scopeApps || manage) || !showAppSource ? [] :
     query != "" ? rank(pool, query) :
     idleHome ? idleHistory :
@@ -432,6 +440,8 @@ face "quick draw" {
   // Notifications, Calendar, Contacts, Web providers (all gated lazily so idle does zero work)
   let notificationMode = searchSource == "notifications" || (searchSource == "all" && query != "")
   let noticeAppKeys = searchSource == "notifications" && notices.available ? unique(notices.items.map(i => i.package + "|" + (i.profile ?? ""))) : []
+  let noticesByAppKey = notificationFilterOpen && notices.available ? groupBy(notices.items, i => i.package + "|" + (i.profile ?? "")) : {}
+  let notifAppQueryLow = notificationFilterOpen ? lower(trim(notificationAppQuery)) : ""
   let noticePool = notificationMode && scopeNotifications && notices.available ? notices.items.filter(i => searchSource != "notifications" || notificationApp == "" || i.package + "|" + (i.profile ?? "") == notificationApp) : []
   let noticeRows = len(noticePool) > 0 ? noticePool.map(i => ({key: "notice:" + i.key, name: i.title, alias: i.app + " " + i.text, source: i})) : []
   let rankedNotices = len(noticeRows) > 0 ? (query != "" ? rank(noticeRows, query) : noticeRows) : []
@@ -447,10 +457,11 @@ face "quick draw" {
   let contactsMode = searchSource == "contacts" || (searchSource == "all" && query != "")
   let needContacts = contactsMode && scopeContacts && phone.contactsGranted
   // OWL limits each derived list to 1,000 rows. Keep the five phone pages separate through rendering.
+  let hasQuery = query != ""
   let contactChunks = needContacts ? range(ceil(len(phone.contacts ?? []) / 1000)).map(i =>
     drop(phone.contacts, i * 1000).take(1000).map(p => ({
       key: "contact:" + p.contact, name: p.name, source: p,
-      alias: query == "" ? "" : join(p.numbers, " ") + " " + join(p.dial, " "),
+      alias: hasQuery ? join(p.numbers, " ") + " " + join(p.dial, " ") : "",
       favorite: get(peopleStars, str(p.contact), p.starred ?? false)
     }))) : []
   let contactMatches = query == "" ? contactChunks : contactChunks.map(group => rank(group, query))
@@ -458,8 +469,9 @@ face "quick draw" {
   let favoriteGroups = contactMatches.map(group => group.filter(p => p.favorite))
   let regularGroups = contactMatches.map(group => group.filter(p => !p.favorite))
   let peopleGroups = searchSource == "contacts" ? favoriteGroups + regularGroups : []
-  let favoriteHits = searchSource == "all" && needContacts ? rank(flatten(favoriteGroups.map(group => group.take(15))), query).take(15) : []
-  let otherHits = searchSource == "all" && needContacts ? rank(flatten(regularGroups.map(group => group.take(15))), query).take(15) : []
+  let singleContactChunk = len(contactChunks) <= 1
+  let favoriteHits = searchSource == "all" && needContacts ? (singleContactChunk ? (favoriteGroups[0] ?? []).take(15) : rank(flatten(favoriteGroups.map(group => group.take(15))), query).take(15)) : []
+  let otherHits = searchSource == "all" && needContacts ? (singleContactChunk ? (regularGroups[0] ?? []).take(15) : rank(flatten(regularGroups.map(group => group.take(15))), query).take(15)) : []
   let shownContacts = (favoriteHits + otherHits).take(15)
 
   // Normalized search providers (web + app search URLs) with customizable trigger symbol & per-provider key
@@ -506,8 +518,10 @@ face "quick draw" {
     {pkg: "ai.perplexity.app.android", name: "Perplexity", url: "https://www.perplexity.ai/search?q=%s", key: "px"}
   ]
   let needAppCatalog = settingsOpen || searchSource == "web" || (query != "" && scopeWeb && searchSource == "all")
-  let installedPkgIcons = needAppCatalog ? reduce(d.apps.filter(a => startsWith(a.key, "a:")), (m, a) => get(m, first(split(drop(a.key, 2), "/")), null) == null ? set(m, first(split(drop(a.key, 2), "/")), a.icon) : m, {}) : {}
-  let installedNameIcons = needAppCatalog ? reduce(d.apps, (m, a) => get(m, lower(a.name), null) == null ? set(m, lower(a.name), a.icon) : m, {}) : {}
+  let launcherAppsPkg = d.apps.filter(a => startsWith(a.key, "a:")).map(a => ({pkg: first(split(drop(a.key, 2), "/")), icon: a.icon, name: a.name, profile: a.profile ?? ""}))
+  let installedPkgIcons = reduce(launcherAppsPkg, (m, a) => get(m, a.pkg, null) == null ? set(m, a.pkg, a.icon) : m, {})
+  let installedNameIcons = reduce(d.apps, (m, a) => get(m, lower(a.name), null) == null ? set(m, lower(a.name), a.icon) : m, {})
+  let launcherNameByPkgProf = reduce(launcherAppsPkg, (m, a) => get(m, a.pkg + "|" + a.profile, null) == null ? set(m, a.pkg + "|" + a.profile, a.name) : m, {})
   let catalogPkgByName = needAppCatalog ? merge(
     reduce(appSearchCatalog, (m, c) => get(installedPkgIcons, c.pkg, null) != null ? set(m, lower(c.name), c.pkg) : m, {}),
     {duckduckgo: "com.duckduckgo.mobile.android", brave: "com.brave.browser", google: "com.google.android.googlequicksearchbox", "f-droid": "org.fdroid.fdroid"}
@@ -612,7 +626,7 @@ face "quick draw" {
   let maxShelfHeight = favoriteRows * 36 + max(0, favoriteRows - 1) * 4
 
   component AppRow(a) {
-    let isTagged = manage && activeTag != "" && any(tags, t => t.name == activeTag && any(t.apps, k => k == a.key))
+    let isTagged = manage && activeTag != "" && get(activeTagMap, a.key, false)
     let showTagsLine = !compactMode && showRowTags && len(a.appTags) > 0
     Row {
       align: center
@@ -979,8 +993,8 @@ face "quick draw" {
       }
       if selectedApp != null {
         let isFav = any(shelf, x => x.kind == "app" && x.value == editApp)
-        let isExcluded = any(excludedHistory, k => k == editApp)
-        let isHidden = any(hiddenApps, k => k == editApp)
+        let isExcluded = get(excludedMap, editApp, false)
+        let isHidden = get(hiddenMap, editApp, false)
         Column {
           scroll: true; weight: 1; gap: 10
           Column {
@@ -1438,7 +1452,7 @@ face "quick draw" {
           Flow {
             gap: 6
             for t in (trim(tagPickerFilter) == "" ? tags : tags.filter(x => contains(lower(x.name), lower(trim(tagPickerFilter))))) key t.name {
-              let onShelf = any(shelf, x => x.kind == "tag" && x.value == t.name)
+              let onShelf = get(shelfTagMap, t.name, false)
               Row {
                 height: 34; align: center; gap: 5; padding: [10, 0]; radius: 8 * controlScale; background: onShelf ? alpha(accent, 0.24) : alpha(foreground, 0.06); border: onShelf ? 1 : 0; borderColor: accent
                 onTap: { haptic("light"); shelf = onShelf ? shelf.filter(x => !(x.kind == "tag" && x.value == t.name)) : shelf + [{kind: "tag", value: t.name}] }
@@ -1981,7 +1995,7 @@ face "quick draw" {
           }
           for t in tags key t.name {
             let selected = activeTag == t.name
-            let onShelf = any(shelf, x => x.kind == "tag" && x.value == t.name)
+            let onShelf = get(shelfTagMap, t.name, false)
             Row {
               height: 36; align: center; gap: 6; padding: [10, 0]; radius: 10 * controlScale; background: selected ? alpha(accent, 0.22) : chipBg; border: selected ? 1 : 0; borderColor: alpha(accent, 0.7)
               onTap: { activeTag = activeTag == t.name ? "" : t.name; confirmDeleteTag = "" }
@@ -2208,11 +2222,11 @@ face "quick draw" {
                 Text { text: "${len(notices.items)}"; style: small; color: secondaryText }
               }
               for appKey in noticeAppKeys key appKey {
-                let appNotice = first(notices.items.filter(i => i.package + "|" + (i.profile ?? "") == appKey))
-                let appLauncher = first(d.apps.filter(a => startsWith(a.key, "a:" + appNotice.package + "/") && (a.profile ?? "") == (appNotice.profile ?? "")))
-                let appDisplayName = appLauncher != null ? appLauncher.name : appNotice.app
+                let appNotices = get(noticesByAppKey, appKey, [])
+                let appNotice = first(appNotices)
+                let appDisplayName = get(launcherNameByPkgProf, appKey, appNotice.app)
                 let appLabel = appDisplayName + (appNotice.profile != null ? " · " + appNotice.profile : "")
-                if notificationAppQuery == "" || contains(lower(appDisplayName), lower(trim(notificationAppQuery))) || contains(lower(appNotice.app), lower(trim(notificationAppQuery))) || contains(lower(appNotice.package), lower(trim(notificationAppQuery))) {
+                if notifAppQueryLow == "" || contains(lower(appDisplayName), notifAppQueryLow) || contains(lower(appNotice.app), notifAppQueryLow) || contains(lower(appNotice.package), notifAppQueryLow) {
                   Row {
                     align: center
                     gap: 10
@@ -2227,7 +2241,7 @@ face "quick draw" {
                     }
                     Image { src: appNotice.icon; size: 24; label: appDisplayName }
                     Text { text: appLabel; style: body; color: notificationApp == appKey ? accent : foreground; weight: 1; maxLines: 1 }
-                    Text { text: "${len(notices.items.filter(i => i.package + "|" + (i.profile ?? "") == appKey))}"; style: small; color: secondaryText }
+                    Text { text: "${len(appNotices)}"; style: small; color: secondaryText }
                   }
                 }
               }
